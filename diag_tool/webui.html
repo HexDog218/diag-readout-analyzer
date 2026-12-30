@@ -1,0 +1,782 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Diag Readout Analyzer</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{--bg:#f4f6f9;--card:#fff;--line:#d8dde6;--txt:#1f2933;--mut:#6b7785;--pri:#1a3d6d;--ok:#1a7f37;--nok:#c0392b;--warn:#b7791f;--sel:#e8f0fb}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Segoe UI","Microsoft YaHei",Arial,sans-serif;background:var(--bg);color:var(--txt);font-size:14px}
+header{background:var(--pri);color:#fff;padding:10px 20px;display:flex;align-items:center;gap:14px;position:sticky;top:0;z-index:20}
+header h1{font-size:17px;margin:0;font-weight:600}
+header .ver{opacity:.7;font-size:12px}
+header .sp{flex:1}
+button{font:inherit;border:1px solid var(--line);background:#fff;border-radius:6px;padding:6px 12px;cursor:pointer}
+button:hover{background:var(--sel)}
+button.pri{background:var(--pri);color:#fff;border-color:var(--pri)}
+button.pri:hover{background:#244f8a}
+button:disabled{opacity:.5;cursor:default}
+header button{background:transparent;color:#fff;border-color:rgba(255,255,255,.5)}
+header button.on{background:#fff;color:var(--pri)}
+main{max-width:1400px;margin:0 auto;padding:16px 20px 60px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:14px}
+.card h2{font-size:15px;margin:0 0 10px;color:var(--pri)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.drop{border:2px dashed #aab6c6;border-radius:8px;padding:16px;text-align:center;color:var(--mut);transition:.15s}
+.drop.over{border-color:var(--pri);background:var(--sel);color:var(--pri)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.row input[type=text]{flex:1;min-width:200px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;font:inherit}
+.flist{margin-top:10px;max-height:220px;overflow:auto;border-top:1px solid var(--line)}
+.flist div{display:flex;gap:8px;align-items:center;padding:4px 2px;border-bottom:1px solid #eef1f5;font-size:13px}
+.flist .nm{flex:1;word-break:break-all}
+.badge{display:inline-block;font-size:11px;padding:1px 7px;border-radius:10px;background:#e5eaf1;color:#33475b;white-space:nowrap}
+.b-cdd,.b-pdx{background:#e3f0ff;color:#1a3d6d}.b-blf{background:#e6f6ea;color:#1a7f37}.b-zip,.b-docx,.b-image{background:#fdf2e0;color:#8a5a00}
+.b-folder{background:#ece6fb;color:#4b2a8f}.b-other{background:#eee;color:#888}
+.x{border:none;background:none;color:#999;cursor:pointer;padding:0 4px}.x:hover{color:var(--nok)}
+.hint{color:var(--mut);font-size:12px}
+.actions{display:flex;gap:10px;align-items:center;margin:4px 0 14px}
+#status{color:var(--mut)}
+.tabs{display:flex;gap:4px;border-bottom:2px solid var(--line);margin-bottom:14px;flex-wrap:wrap}
+.tabs button{border:none;border-radius:6px 6px 0 0;background:none;padding:8px 14px;color:var(--mut)}
+.tabs button.on{background:var(--card);color:var(--pri);font-weight:600;border:1px solid var(--line);border-bottom:2px solid var(--card);margin-bottom:-2px}
+.hide{display:none!important}
+.kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-bottom:14px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.kpi .v{font-size:22px;font-weight:700}.kpi .l{color:var(--mut);font-size:12px}
+.kpi.ok .v{color:var(--ok)}.kpi.nok .v{color:var(--nok)}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{border:1px solid var(--line);padding:5px 8px;text-align:left;vertical-align:top}
+th{background:#eef2f7;font-weight:600}
+tr.click{cursor:pointer}tr.click:hover td{background:var(--sel)}
+.ok{color:var(--ok);font-weight:700}.nok{color:var(--nok);font-weight:700}.warn{color:var(--warn);font-weight:700}
+.chip{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;font-weight:600;margin:1px}
+.chip.ok{background:#e6f6ea}.chip.nok{background:#fde8e6}.chip.r{background:#fde8e6;color:var(--nok)}
+.box{background:#f7f9fc;border-left:4px solid var(--pri);padding:10px 14px;margin:10px 0;border-radius:0 6px 6px 0}
+.box b{display:block;margin-bottom:4px}
+.facts{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.fact{background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px 12px;font-size:13px}
+.fact.bad{border-color:#f0b7b0;background:#fff6f5}
+.fact .l{color:var(--mut);font-size:11px;display:block}
+pre{background:#1e1e1e;color:#ddd;padding:10px;border-radius:6px;font-size:12px;overflow:auto;margin:6px 0}
+.split{display:grid;grid-template-columns:220px 1fr;gap:14px}
+.ecu-list div{padding:7px 10px;border:1px solid var(--line);border-radius:6px;margin-bottom:6px;background:#fff;cursor:pointer;display:flex;justify-content:space-between;align-items:center}
+.ecu-list div.on{border-color:var(--pri);background:var(--sel)}
+.cmp td.diff{background:#fff1ef;color:var(--nok);font-weight:600}
+.tl{background:#fff;border:1px solid var(--line);border-radius:8px;margin:10px 0;padding:8px}
+.tl h3{font-size:13px;margin:2px 4px 6px}
+svg text{font-family:"Segoe UI",Arial,sans-serif}
+#tip{position:fixed;pointer-events:none;background:#1f2933;color:#fff;font-size:12px;padding:6px 9px;border-radius:6px;max-width:560px;z-index:50;white-space:pre-wrap;display:none}
+.shots{display:grid;grid-template-columns:repeat(auto-fill,minmax(420px,1fr));gap:14px}
+.shot{background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px}
+.shot img{width:100%;border:1px solid var(--line);border-radius:4px;cursor:zoom-in}
+.shot label{display:block;font-size:12px;color:var(--mut);margin-top:6px}
+.shot input,.shot textarea,.shot select,.form input,.form textarea{width:100%;padding:5px 7px;border:1px solid var(--line);border-radius:6px;font:inherit;font-size:13px}
+.shot textarea{height:44px;resize:vertical}
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.75);display:none;align-items:center;justify-content:center;z-index:60;cursor:zoom-out}
+#modal img{max-width:96vw;max-height:94vh;border-radius:6px}
+.small{font-size:12px}
+.mono{font-family:Consolas,monospace;font-size:12px}
+details summary{cursor:pointer;color:var(--pri)}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--mut);margin:4px 4px 8px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.guide-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:10px}
+.guide-grid2{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-top:10px}
+.gbox{background:#f8fafd;border:1px solid #e1e7f0;border-radius:8px;padding:12px 14px}
+.gbox h3{font-size:13.5px;margin:0 0 6px;color:var(--pri);display:flex;align-items:center;gap:6px}
+.gbox p,.gbox li{margin:4px 0;font-size:13px;color:#33475b;line-height:1.55}
+.gbox ul{margin:4px 0 0;padding-left:18px}
+.step-num{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;background:var(--pri);color:#fff;font-size:11px;font-weight:700;flex-shrink:0}
+.guide-note{margin-top:10px;padding:8px 12px;border-radius:6px;background:#f4f7fb;border-left:3px solid var(--pri);font-size:12.5px;color:#4a5a6a;line-height:1.55}
+@media (max-width:900px){.grid2,.guide-grid,.guide-grid2{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <h1 data-t="app"></h1><span class="ver">v__VERSION__</span>
+  <span class="sp"></span>
+  <button id="lang-cn" class="on">中文</button><button id="lang-en">English</button>
+  <button id="btn-new" data-t="new"></button>
+</header>
+<main>
+  <section id="inputs">
+    <div class="grid2">
+      <div class="card" data-side="ref">
+        <h2 data-t="ref_title"></h2>
+        <div class="hint" data-t="ref_hint"></div>
+        <div class="drop" data-t="drop"></div>
+        <div class="row" style="margin-top:8px">
+          <button data-act="files" data-t="pick_files"></button><button data-act="folder" data-t="pick_folder"></button>
+          <input type="text" data-t-ph="path_ph"><button data-act="path" data-t="add_path"></button>
+        </div>
+        <input type="file" class="hide" multiple data-in="files"><input type="file" class="hide" webkitdirectory multiple data-in="folder">
+        <div class="flist"></div>
+      </div>
+      <div class="card" data-side="tester">
+        <h2 data-t="te_title"></h2>
+        <div class="hint" data-t="te_hint"></div>
+        <div class="drop" data-t="drop"></div>
+        <div class="row" style="margin-top:8px">
+          <button data-act="files" data-t="pick_files"></button><button data-act="folder" data-t="pick_folder"></button>
+          <input type="text" data-t-ph="path_ph"><button data-act="path" data-t="add_path"></button>
+        </div>
+        <input type="file" class="hide" multiple data-in="files"><input type="file" class="hide" webkitdirectory multiple data-in="folder">
+        <div class="flist"></div>
+      </div>
+    </div>
+    <div class="actions"><button class="pri" id="btn-run" data-t="run"></button><span id="status"></span></div>
+  </section>
+
+  <section id="guide">
+    <div class="card">
+      <h2 data-t="g_about_t"></h2>
+      <div style="font-size:13.5px;color:#33475b;line-height:1.6" data-t="g_about_p"></div>
+      <div class="guide-grid">
+        <div class="gbox">
+          <h3><span class="step-num">1</span><span data-t="g_s1_t"></span></h3>
+          <p data-t="g_s1_p"></p>
+        </div>
+        <div class="gbox">
+          <h3><span class="step-num">2</span><span data-t="g_s2_t"></span></h3>
+          <p data-t="g_s2_p"></p>
+        </div>
+        <div class="gbox">
+          <h3><span class="step-num">3</span><span data-t="g_s3_t"></span></h3>
+          <p data-t="g_s3_p"></p>
+        </div>
+      </div>
+      <div class="guide-grid2">
+        <div class="gbox">
+          <h3 data-t="g_fmt_t"></h3>
+          <ul>
+            <li data-t="g_fmt_1"></li>
+            <li data-t="g_fmt_2"></li>
+            <li data-t="g_fmt_3"></li>
+            <li data-t="g_fmt_4"></li>
+          </ul>
+        </div>
+        <div class="gbox">
+          <h3 data-t="g_cap_t"></h3>
+          <ul>
+            <li data-t="g_cap_1"></li>
+            <li data-t="g_cap_2"></li>
+            <li data-t="g_cap_3"></li>
+            <li data-t="g_cap_4"></li>
+          </ul>
+        </div>
+      </div>
+      <div class="guide-note" data-t="g_priv"></div>
+    </div>
+  </section>
+
+  <section id="results" class="hide">
+    <div class="tabs" id="tabs"></div>
+    <div id="tab-overview"></div>
+    <div id="tab-pcap" class="hide"></div>
+    <div id="tab-timeline" class="hide"></div>
+    <div id="tab-ecu" class="hide"></div>
+    <div id="tab-ref" class="hide"></div>
+    <div id="tab-logs" class="hide"></div>
+    <div id="tab-shots" class="hide"></div>
+    <div id="tab-report" class="hide"></div>
+  </section>
+</main>
+<div id="tip"></div>
+<div id="modal"><img alt=""></div>
+
+<script>
+"use strict";
+const TOKEN = "__TOKEN__";
+const UI = {
+  cn: {app:"诊断读取问题分析", new:"新建分析", ref_title:"① 参考诊断数据（CDD / PDX / ECU 地址 Excel）", ref_hint:"作为基准：每个 ECU 支持哪些诊断接口、CAN ID、DoIP 地址。",
+    te_title:"② 测试数据（BLF / PCAP / zip / docx 截图）", te_hint:"测试设备实际做了什么。zip 会自动解压；测试数据中如包含 CDD/PDX，会与参考文件逐项对比。",
+    drop:"把文件或文件夹拖到这里", pick_files:"选择文件", pick_folder:"选择文件夹", path_ph:"或输入本机文件夹 / 文件路径（不复制，直接读取）", add_path:"添加路径",
+    run:"开始分析", running:"正在分析…（读取大的 CDD 可能需要几十秒）", uploading:"正在上传", done:"分析完成", nofiles:"请先添加文件",
+    t_overview:"总览", t_timeline:"时间线", t_ecu:"ECU 详情", t_ref:"参考数据", t_logs:"日志与配置", t_shots:"截图标注", t_report:"报告",
+    k_tested:"被测 ECU", k_ok:"读取成功", k_nok:"读取失败", k_logs:"日志", k_can:"CAN 帧", k_eth:"以太网帧", k_doip:"DoIP 设备",
+    f_channels:"日志中的测量通道", f_can:"CAN 通道", f_eth:"以太网通道", f_none:"没有", f_yes:"有", f_ann:"车上回应的 DoIP 设备", f_cfg:"CANoe 配置文件",
+    summary:"总览", h_ecu:"ECU", h_result:"测试结果", h_iface:"CDD/PDX 中的接口", h_trace:"Trace 证据", h_cause:"原因", causes:"原因（由证据得出）",
+    unk_diag:"日志中不在 ECU 清单内的诊断请求（CAN / DoIP）",
+    tl_hint:"每条横线是一类报文。红色竖线 = 截图中的请求时间（\"Tx\"）。灰色区域 = 日志记录的时间范围。鼠标移到点上可看报文内容。",
+    tl_all:"所有日志的时间范围与截图请求时间", tl_lane_console:"截图请求 (Tx)", lg_req:"请求", lg_pos:"正响应", lg_neg:"负响应 / NACK", lg_tp:"TesterPresent", lg_vir:"DoIP 车辆识别", lg_can:"CAN 帧", lg_console:"截图请求时间", lg_out:"不在任何日志范围内",
+    e_iface:"接口定义：CDD 与 PDX 对比", e_param:"参数", e_tx:"日志中的请求 / 响应", e_align:"截图时间与日志对齐", e_noTx:"日志中没有该 ECU 的请求 / 响应。",
+    e_cov:"所在日志", e_near:"±窗口内记录到的内容", e_notcov:"不在任何日志范围内", e_nothing:"没有任何记录（0 帧）", e_files:"文件", e_shots:"相关截图",
+    ref_table:"参考诊断数据中的全部 ECU", ref_cmp:"参考文件与测试文件对比", ref_nocmp:"测试数据中没有 CDD/PDX，无需对比。", h_ref_side:"参考侧", h_tester_side:"测试侧", conflict:"CDD 与 PDX 不一致",
+    lg_setup:"测量配置（日志内嵌）", lg_bus:"各总线帧数", lg_link:"以太网链路", lg_ent:"DoIP 车辆声明", lg_nometa:"日志中没有测量配置信息",
+    sh_hint:"看截图，把能直接看到的内容填进去（只写看得到的，不写推断）。填了请求时间后，时间线和报告会自动对齐日志。",
+    sh_ecu:"ECU", sh_times:"截图中 \"Tx\" 的时间（逗号分隔，如 09:15:06, 09:15:15）", sh_cap_en:"说明（英文）", sh_cap_cn:"说明（中文）", sh_result:"测试结果",
+    sh_tested:"本轮被测 ECU（逗号分隔，决定报告中的顺序）", sh_titles:"报告标题（英文 / 中文）", sh_adv:"高级：直接编辑 notes JSON（脚注、别名、建议等）", sh_save:"保存并更新分析", sh_saved:"已更新",
+    rp_open_en:"打开英文报告", rp_open_cn:"打开中文报告", rp_dl_en:"下载英文报告 (HTML)", rp_dl_cn:"下载中文报告 (HTML)", rp_doc_en:"下载英文 Word", rp_doc_cn:"下载中文 Word", rp_json:"下载 analysis.json", rp_notes:"下载 notes.json",
+    rp_save:"保存到文件夹", rp_dir_ph:"本机文件夹路径（留空 = 会话目录）", rp_saved:"已保存到：", rp_hint:"HTML 报告内嵌截图，打开后点右上角“编辑”可直接修改文字，再点“保存副本”另存。Word 版可在 Word 中编辑并另存为 .docx / PDF。仅 DoIP 车辆声明中的 VIN 自动遮盖；分享前请检查截图、其他报文和导出数据。",
+    unknown:"未知", via:"经", none:"–", lane_disc:"DoIP 车辆识别 / 声明", lane_ra:"DoIP 路由激活",
+    t_pcap:"PCAP 读取结果", pc_list:"清单中的 ECU", pc_doip:"DoIP ECU", pc_yes:"已出现且有正响应", pc_warn:"已出现无正响应", pc_no:"未出现的 DoIP ECU", pc_can:"仅 CAN（不可能出现）",
+    pc_open:"打开报告", pc_table:"ECU、地址与版本（F121/F151 格式需核对诊断规范）", pc_addr:"诊断地址", pc_path:"路径", pc_in:"抓包中出现", pc_rem:"备注", pc_unk:"不在清单中的 DoIP 地址",
+    pc_f_all:"全部", pc_f_doip:"只看 DoIP", pc_f_yes:"已出现", pc_f_no:"未出现的 DoIP", pc_f_na:"仅 CAN",
+    g_about_t:"工具简介与使用说明",
+    g_about_p:"本工具用于离线排查 ECU 诊断读取失败原因：自动比对 ECU 参考诊断定义（CDD / PDX / ECU 地址表）与测试设备实测抓包（CANoe BLF / Wireshark PCAP）及测试截图，以报文证据自动推导每个 ECU 的读取结果与根因，并一键生成可编辑的中英文 HTML / Word 证据报告。",
+    g_s1_t:"放入参考诊断数据（左侧 ①）",
+    g_s1_p:"拖入 CDD、PDX 或 ECU 地址 Excel（支持单个文件、整个文件夹或填写本机路径，不复制原文件）。Excel 会自动识别表头和任意行列位置，无需固定模板。",
+    g_s2_t:"放入测试数据（右侧 ②）",
+    g_s2_p:"拖入 CANoe BLF、Wireshark PCAP/PCAPNG、含截图的 DOCX/图片或 ZIP 压缩包。ZIP 会自动解压并按内容去重；若测试侧也包含 CDD/PDX，将自动与参考侧逐项对比。",
+    g_s3_t:"开始分析与导出报告",
+    g_s3_p:"点击「开始分析」后，可在总览、时间线、ECU 详情、PCAP 结果与日志页签中逐帧核查证据，并支持在「截图标注」中补充控制台 Tx 时间与日志对齐，一键导出 HTML / Word 报告。",
+    g_fmt_t:"支持的数据格式",
+    g_fmt_1:"CDD / PDX（ODX 2.x）：解析 CAN ID、波特率、扩展寻址、DoIP 逻辑地址与网关地址，自动标出 CDD 与 PDX 参数差异。",
+    g_fmt_2:"ECU 地址 Excel（.xlsx / .xlsm）：自动识别任意工作表中的表头行与列位（ECU 名称、诊断/请求地址、响应地址、协议类型、硬件型号）；无表头时自动按十六进制地址特征推断。",
+    g_fmt_3:"BLF / PCAP / PCAPNG：解码 CAN / CAN FD（含 ISO-TP 多帧重组）与 Ethernet / VLAN / IPv4 / IPv6 / TCP / DoIP，识别 TLS（3496 端口）加密流量与链路状态。",
+    g_fmt_4:"DOCX / 图片 / ZIP：按文档顺序提取截图并自动匹配 ECU，支持递归解压与重复文件过滤。",
+    g_cap_t:"自动诊断的常见根因",
+    g_cap_1:"总线与通道缺失：CANoe 配置缺少 CAN / 以太网通道、物理链路未连通（link down）、日志中 0 帧。",
+    g_cap_2:"DoIP 传输与路由异常：车辆未声明目标 DoIP 实体、TCP 13400 建链失败/重置、路由激活被拒、DoIP NACK、TLS 加密。",
+    g_cap_3:"CAN 与 UDS 交互异常：未在定义的 CAN ID 上发请求、请求发出但 ECU 无响应、ECU 返回 UDS 负响应（NRC）。",
+    g_cap_4:"时间轴对齐与版本提取：对齐截图控制台 Tx 时间与日志时间范围，识别漏录时间段；PCAP 模式下汇总直连/经网关转发 ECU 及其响应。",
+    g_priv:"离线与隐私说明：所有解析均在本地完成，不联网、不上传任何数据，页面仅监听本机 127.0.0.1。DoIP 车辆声明中的 VIN 自动遮盖；对外分享报告或导出 JSON 前，请人工复核截图、其他报文和文件名中的敏感信息。"},
+  en: {app:"Diagnostic Readout Analyzer", new:"New analysis", ref_title:"① Reference diagnostic data (CDD / PDX / ECU address Excel)", ref_hint:"Reference: which diagnostic interfaces, CAN IDs and DoIP addresses each ECU supports.",
+    te_title:"② Test data (BLF / PCAP / zip / docx screenshots)", te_hint:"What the test equipment actually did. Zips are extracted; CDD/PDX found here are compared with the reference files.",
+    drop:"Drop files or folders here", pick_files:"Choose files", pick_folder:"Choose folder", path_ph:"or enter a local folder / file path (read in place, not copied)", add_path:"Add path",
+    run:"Analyze", running:"Analyzing… (large CDD files can take some seconds)", uploading:"Uploading", done:"Analysis finished", nofiles:"Please add files first",
+    t_overview:"Overview", t_timeline:"Timeline", t_ecu:"ECU details", t_ref:"Reference data", t_logs:"Logs & setup", t_shots:"Screenshots", t_report:"Report",
+    k_tested:"ECUs tested", k_ok:"Readable", k_nok:"Not readable", k_logs:"Logs", k_can:"CAN frames", k_eth:"Ethernet frames", k_doip:"DoIP entities",
+    f_channels:"Measurement channels in the logs", f_can:"CAN channel", f_eth:"Ethernet channel", f_none:"none", f_yes:"yes", f_ann:"DoIP entities answering", f_cfg:"CANoe configuration",
+    summary:"Summary", h_ecu:"ECU", h_result:"Tester result", h_iface:"Interface in CDD/PDX", h_trace:"Trace evidence", h_cause:"Root cause", causes:"Root causes (derived from the evidence)",
+    unk_diag:"Additional diagnostic requests not in ECU list (CAN / DoIP)",
+    tl_hint:"Each lane is one kind of message. Red lines = request times from the screenshots (\"Tx\"). Grey area = recorded time of the log. Hover a mark to see the payload.",
+    tl_all:"Recorded time of all logs and the screenshot request times", tl_lane_console:"Screenshot requests (Tx)", lg_req:"request", lg_pos:"positive response", lg_neg:"negative / NACK", lg_tp:"TesterPresent", lg_vir:"DoIP vehicle identification", lg_can:"CAN frame", lg_console:"screenshot request time", lg_out:"outside all logs",
+    e_iface:"Interface definition: CDD vs PDX", e_param:"Parameter", e_tx:"Requests / responses in the logs", e_align:"Screenshot times aligned with the logs", e_noTx:"No request / response for this ECU in the logs.",
+    e_cov:"Log", e_near:"Recorded within the window", e_notcov:"outside all logs", e_nothing:"nothing recorded (0 frames)", e_files:"Files", e_shots:"Screenshots",
+    ref_table:"All ECUs in the reference diagnostic data", ref_cmp:"Reference files vs. tester files", ref_nocmp:"No CDD/PDX in the tester data - nothing to compare.", h_ref_side:"Reference", h_tester_side:"Tester", conflict:"CDD / PDX mismatch",
+    lg_setup:"Measurement setup (embedded in the log)", lg_bus:"Frames per bus", lg_link:"Ethernet link", lg_ent:"DoIP vehicle announcements", lg_nometa:"No measurement metadata in this log",
+    sh_hint:"Look at each screenshot and fill in what is visible (no interpretation). With request times, the timeline and the report align them with the logs.",
+    sh_ecu:"ECU", sh_times:"\"Tx\" times in the screenshot (comma separated, e.g. 09:15:06, 09:15:15)", sh_cap_en:"Caption (English)", sh_cap_cn:"Caption (Chinese)", sh_result:"Tester result",
+    sh_tested:"ECUs of this test round (comma separated, report order)", sh_titles:"Report title (English / Chinese)", sh_adv:"Advanced: edit the notes JSON directly (footnotes, aliases, suggestions …)", sh_save:"Save and update analysis", sh_saved:"Updated",
+    rp_open_en:"Open English report", rp_open_cn:"Open Chinese report", rp_dl_en:"Download English report (HTML)", rp_dl_cn:"Download Chinese report (HTML)", rp_doc_en:"Download English Word", rp_doc_cn:"Download Chinese Word", rp_json:"Download analysis.json", rp_notes:"Download notes.json",
+    rp_save:"Save to folder", rp_dir_ph:"Local folder path (empty = session folder)", rp_saved:"Saved to: ", rp_hint:"HTML reports embed screenshots; click \"Edit\" (top right) to modify text and \"Save copy\" to save. Word reports can be edited in Word and saved as .docx / PDF. Only VINs in DoIP vehicle announcements are automatically masked. Review screenshots, other messages and exports before sharing.",
+    unknown:"unknown", via:"via", none:"–", lane_disc:"DoIP discovery", lane_ra:"Routing activation",
+    t_pcap:"PCAP readout", pc_list:"ECUs in the list", pc_doip:"DoIP ECUs", pc_yes:"seen, positive response", pc_warn:"seen, no positive response", pc_no:"DoIP ECUs not seen", pc_can:"CAN only (not capturable)",
+    pc_open:"Open report", pc_table:"ECUs, addresses and versions (verify F121/F151 format against the diagnostic specification)", pc_addr:"Address", pc_path:"Path", pc_in:"In capture", pc_rem:"Remark", pc_unk:"DoIP addresses not in the list",
+    pc_f_all:"all", pc_f_doip:"DoIP only", pc_f_yes:"seen", pc_f_no:"DoIP not seen", pc_f_na:"CAN only",
+    g_about_t:"About & Quick Start Guide",
+    g_about_p:"Offline tool for investigating ECU diagnostic readout failures: correlates reference ECU definitions (CDD / PDX / ECU address Excel) with bus captures (CANoe BLF / Wireshark PCAP) and tester screenshots, derives evidence-backed root causes per ECU, and exports editable EN/CN HTML and Word reports.",
+    g_s1_t:"Add reference data (Left ①)",
+    g_s1_p:"Drop CDD, PDX, or ECU address Excel files/folders, or register a local path (read in place without copying). Excel headers and column positions are auto-detected across sheets.",
+    g_s2_t:"Add test data (Right ②)",
+    g_s2_p:"Drop CANoe BLF logs, Wireshark PCAP/PCAPNG captures, DOCX/image screenshots, or ZIP archives. ZIPs are extracted and deduplicated automatically; tester-side CDD/PDX files are compared with the reference.",
+    g_s3_t:"Analyze & export reports",
+    g_s3_p:"Click Analyze to inspect Overview, Timeline, ECU details, PCAP readout, and Logs & setup. Optionally enter screenshot Tx timestamps to align with logs, then export HTML / Word reports.",
+    g_fmt_t:"Supported Input Formats",
+    g_fmt_1:"CDD / PDX (ODX 2.x): Extracts CAN IDs, baud rates, extended addressing, and DoIP logical/gateway addresses; highlights CDD vs. PDX mismatches.",
+    g_fmt_2:"ECU Address Excel (.xlsx / .xlsm): Automatically detects header row and columns (ECU name, request/response address, protocol, hardware model) in any position, with content-based fallback when headers are absent.",
+    g_fmt_3:"BLF / PCAP / PCAPNG: Decodes CAN / CAN FD (with ISO-TP reassembly) and Ethernet / VLAN / IPv4 / IPv6 / TCP / DoIP, flagging TLS (port 3496) and Ethernet link status.",
+    g_fmt_4:"DOCX / Images / ZIP: Extracts screenshots in document order, matches ECU names, and recursively unpacks archives.",
+    g_cap_t:"Automated Root-Cause Detection",
+    g_cap_1:"Missing bus / channel: Missing CAN or Ethernet channel in CANoe setup, Ethernet link down, or zero recorded frames.",
+    g_cap_2:"DoIP transport & routing: Missing DoIP entity announcement, failed/reset TCP port 13400 handshake, denied routing activation, DoIP NACK, or TLS-encrypted traffic.",
+    g_cap_3:"CAN & UDS exchange: Requests not sent on defined CAN IDs, no ECU response, or UDS negative responses (NRCs).",
+    g_cap_4:"Timeline & PCAP readout: Aligns screenshot Tx timestamps against log coverage and summarizes direct vs. gateway-routed DoIP ECUs.",
+    g_priv:"Offline & Privacy: Runs 100% locally on 127.0.0.1 with zero network uploads. VINs in DoIP vehicle announcements are automatically masked; review screenshots, raw payloads, and filenames before sharing reports or JSON exports."}
+};
+let LANG = "cn", SID = null, V = null, CUR_TAB = "overview", CUR_ECU = null;
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const t = k => (UI[LANG][k] ?? k);
+function el(tag, attrs = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v === null || v === undefined || v === false) continue;
+    if (k === "class") e.className = v; else if (k === "html") e.innerHTML = v; else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else if (k === "style") e.style.cssText = v; else e.setAttribute(k, v);
+  }
+  for (const c of kids.flat()) if (c !== null && c !== undefined && c !== false) e.append(c instanceof Node ? c : document.createTextNode(String(c)));
+  return e;
+}
+const hx = (v, w = 3) => (v === null || v === undefined) ? "–" : "0x" + Number(v).toString(16).toUpperCase().padStart(w, "0");
+const baud = v => typeof v === "number" && v >= 1000 ? (v / 1000) + " kbit/s" : (v ?? "–");
+const fmtSize = n => n == null ? "" : n > 1048576 ? (n / 1048576).toFixed(1) + " MB" : n > 1024 ? (n / 1024).toFixed(0) + " KB" : n + " B";
+const hhmmss = iso => iso ? iso.slice(11, 19) : "–";
+
+async function api(path, opts = {}) {
+  const r = await fetch(path, {...opts, headers: {"X-Token": TOKEN, ...(opts.headers || {})}});
+  const ct = r.headers.get("content-type") || "";
+  const data = ct.includes("json") ? await r.json() : await r.text();
+  if (!r.ok) throw new Error((data && data.error) || r.statusText);
+  return data;
+}
+const post = (path, body) => api(path, {method: "POST", body: JSON.stringify(body || {}), headers: {"Content-Type": "application/json"}});
+const q = (o) => Object.entries({sid: SID, ...o}).map(([k, v]) => k + "=" + encodeURIComponent(v)).join("&");
+
+function setStatus(msg, cls) { const s = $("#status"); s.textContent = msg || ""; s.className = cls || ""; }
+
+// ---------------------------------------------------------------- language
+function applyLang() {
+  document.documentElement.lang = LANG === "cn" ? "zh-CN" : "en";
+  $$("[data-t]").forEach(e => e.textContent = t(e.dataset.t));
+  $$("[data-t-ph]").forEach(e => e.placeholder = t(e.dataset.tPh));
+  $("#lang-cn").classList.toggle("on", LANG === "cn"); $("#lang-en").classList.toggle("on", LANG === "en");
+  if (V) renderAll();
+}
+$("#lang-cn").onclick = () => { LANG = "cn"; applyLang(); };
+$("#lang-en").onclick = () => { LANG = "en"; applyLang(); };
+$("#btn-new").onclick = () => { location.href = location.pathname; };
+
+// ---------------------------------------------------------------- inputs
+async function refreshFiles(files) {
+  files = files || await api("/api/files?" + q({token: TOKEN}));
+  for (const side of ["ref", "tester"]) {
+    const box = $(`[data-side=${side}] .flist`); box.textContent = "";
+    for (const f of files[side]) {
+      const extra = f.contents ? Object.entries(f.contents).map(([k, v]) => `${v} ${k}`).join(", ") : fmtSize(f.size);
+      box.append(el("div", {}, el("span", {class: "badge b-" + f.kind}, f.kind), el("span", {class: "nm"}, f.name),
+        el("span", {class: "hint"}, extra),
+        el("button", {class: "x", title: "remove", onclick: async () => refreshFiles(await post("/api/remove?" + q({}), {side, name: f.name, origin: f.origin}))}, "✕")));
+    }
+  }
+  return files;
+}
+async function uploadFiles(side, list) {
+  let i = 0;
+  for (const {file, path} of list) {
+    i++; setStatus(`${t("uploading")} ${i}/${list.length}: ${path}`);
+    await api("/api/upload?" + q({side, path}), {method: "POST", body: file});
+  }
+  setStatus("");
+  await refreshFiles();
+}
+function readEntry(entry, prefix, out) {
+  return new Promise(res => {
+    if (entry.isFile) entry.file(f => { out.push({file: f, path: prefix + f.name}); res(); }, () => res());
+    else if (entry.isDirectory) {
+      const rd = entry.createReader(), all = [];
+      const next = () => rd.readEntries(async ents => {
+        if (!ents.length) { for (const e of all) await readEntry(e, prefix + entry.name + "/", out); res(); }
+        else { all.push(...ents); next(); }
+      }, () => res());
+      next();
+    } else res();
+  });
+}
+for (const card of $$("[data-side]")) {
+  const side = card.dataset.side, drop = $(".drop", card);
+  drop.addEventListener("dragover", e => { e.preventDefault(); drop.classList.add("over"); });
+  drop.addEventListener("dragleave", () => drop.classList.remove("over"));
+  drop.addEventListener("drop", async e => {
+    e.preventDefault(); drop.classList.remove("over");
+    const out = [], items = [...(e.dataTransfer.items || [])];
+    const entries = items.map(it => it.webkitGetAsEntry && it.webkitGetAsEntry()).filter(Boolean);
+    if (entries.length) { for (const en of entries) await readEntry(en, "", out); }
+    else for (const f of e.dataTransfer.files) out.push({file: f, path: f.name});
+    await uploadFiles(side, out);
+  });
+  $("[data-act=files]", card).onclick = () => $("[data-in=files]", card).click();
+  $("[data-act=folder]", card).onclick = () => $("[data-in=folder]", card).click();
+  for (const inp of $$("input[type=file]", card)) inp.onchange = async () => {
+    await uploadFiles(side, [...inp.files].map(f => ({file: f, path: f.webkitRelativePath || f.name}))); inp.value = "";
+  };
+  $("[data-act=path]", card).onclick = async () => {
+    const inp = $("input[type=text]", card); if (!inp.value.trim()) return;
+    try { await refreshFiles(await post("/api/addpath?" + q({}), {side, path: inp.value})); inp.value = ""; }
+    catch (err) { setStatus(err.message, "nok"); }
+  };
+}
+$("#btn-run").onclick = async () => {
+  const files = await refreshFiles();
+  if (!files.ref.length && !files.tester.length) return setStatus(t("nofiles"), "nok");
+  $("#btn-run").disabled = true; setStatus(t("running"));
+  try { V = await post("/api/analyze?" + q({}), {notes: V ? V.notes : null}); setStatus(t("done"), "ok"); showResults(); }
+  catch (err) { setStatus(err.message, "nok"); }
+  finally { $("#btn-run").disabled = false; }
+};
+
+// ---------------------------------------------------------------- results
+const TABS = ["overview", "pcap", "timeline", "ecu", "ref", "logs", "shots", "report"];
+function showResults() {
+  const g = $("#guide"); if (g) g.classList.add("hide");
+  $("#results").classList.remove("hide");
+  if (!CUR_ECU && V.ecus.length) CUR_ECU = (V.ecus.find(e => !e.codes.includes("OK")) || V.ecus[0]).ecu;
+  renderAll();
+  $("#results").scrollIntoView({behavior: "smooth"});
+}
+function renderAll() {
+  const tabs = $("#tabs"); tabs.textContent = "";
+  for (const k of TABS) if (k !== "pcap" || V.pcap) tabs.append(el("button", {class: k === CUR_TAB ? "on" : "", onclick: () => { CUR_TAB = k; renderAll(); }}, t("t_" + k)));
+  for (const k of TABS) $("#tab-" + k).classList.toggle("hide", k !== CUR_TAB);
+  if (CUR_TAB === "pcap" && !V.pcap) CUR_TAB = "overview";
+  ({overview: rOverview, pcap: rPcap, timeline: rTimeline, ecu: rEcu, ref: rRef, logs: rLogs, shots: rShots, report: rReport})[CUR_TAB]($("#tab-" + CUR_TAB));
+}
+function gotoEcu(name) { CUR_ECU = name; CUR_TAB = "ecu"; renderAll(); }
+
+function rOverview(root) {
+  root.textContent = "";
+  const S = V.summary;
+  const needCan = V.ecus.some(e => e.can), needDoip = V.ecus.some(e => e.doip);
+  const k = (l, v, cls) => el("div", {class: "kpi " + (cls || "")}, el("div", {class: "v"}, v), el("div", {class: "l"}, l));
+  root.append(el("div", {class: "kpis", style: "grid-template-columns:repeat(7,1fr)"}, k(t("k_tested"), S.tested), k(t("k_ok"), S.ok, "ok"), k(t("k_nok"), S.nok, S.nok ? "nok" : ""),
+    k(t("k_logs"), S.logs), k(t("k_can"), S.total_can_frames, needCan && !S.total_can_frames ? "nok" : ""),
+    k(t("k_eth"), S.total_eth_frames ?? 0, needDoip && !(S.total_eth_frames ?? 0) ? "nok" : ""),
+    k(t("k_doip"), S.announced.length)));
+  const chans = [...new Set(V.logs.flatMap(l => l.channels.map(c => `${c.type} (${c.network})`)))];
+  const cfgs = [...new Set(V.logs.map(l => l.configuration).filter(Boolean))];
+  root.append(el("div", {class: "facts"},
+    el("div", {class: "fact"}, el("span", {class: "l"}, t("f_channels")), chans.join(", ") || "–"),
+    el("div", {class: "fact" + (S.any_metadata && needCan && !S.can_configured ? " bad" : "")}, el("span", {class: "l"}, t("f_can")), S.any_metadata ? (S.can_configured ? t("f_yes") : t("f_none")) : "–"),
+    el("div", {class: "fact" + (S.any_metadata && needDoip && !S.eth_channel_configured ? " bad" : "")}, el("span", {class: "l"}, t("f_eth")), S.any_metadata ? (S.eth_channel_configured ? t("f_yes") : t("f_none")) : "–"),
+    el("div", {class: "fact"}, el("span", {class: "l"}, t("f_ann")), S.announced.join(", ") || t("f_none")),
+    el("div", {class: "fact"}, el("span", {class: "l"}, t("f_cfg")), cfgs.join(", ") || "–")));
+  const tb = el("table", {}, el("tr", {}, ...["h_ecu", "h_result", "h_iface", "h_trace", "h_cause"].map(h => el("th", {}, t(h)))));
+  for (const e of V.ecus) {
+    const r = e["row_" + LANG];
+    tb.append(el("tr", {class: "click", onclick: () => gotoEcu(e.ecu)},
+      el("td", {}, e.ecu + (r.footnote ? " *" : "")), el("td", {class: r.ok ? "ok" : "nok"}, r.result),
+      el("td", {html: r.iface_html}), el("td", {}, r.trace),
+      el("td", {}, ...(r.causes.length ? r.causes.map(c => el("span", {class: "chip r"}, c)) : ["–"]))));
+  }
+  root.append(el("div", {class: "card"}, el("h2", {}, t("summary")), tb));
+  const cs = el("div", {class: "card"}, el("h2", {}, t("causes")));
+  for (const c of V.causes[LANG]) cs.append(el("div", {class: "box"}, el("b", {}, `${c.r} – ${c.title}`), c.because, el("div", {style: "margin-top:4px"}, "⇒ " + c.concl)));
+  if (!V.causes[LANG].length) cs.append(el("div", {class: "ok"}, "✓"));
+  root.append(cs);
+  const unkCan = V.unknown_can_targets || [], unkDoip = V.unknown_targets || [];
+  if (unkCan.length || unkDoip.length) {
+    const uc = el("div", {class: "card"}, el("h2", {}, t("unk_diag")));
+    for (const u of unkDoip) uc.append(el("div", {class: "mono small"}, `DoIP ${hx(u.address, 4)}: ${u.requests} req (${(u.logs || []).join(", ")})`));
+    for (const u of unkCan) uc.append(el("div", {class: "mono small"}, `CAN ${hx(u.req_id)}${u.ext_addr != null ? " ext=" + hx(u.ext_addr, 2) : ""}: ${u.frames} frames (${(u.logs || []).join(", ")}) ` + (u.requests || []).slice(0, 4).map(x => x.desc).join("; ")));
+    root.append(uc);
+  }
+}
+
+// ---------------------------------------------------------------- PCAP readout (addresses + F121 / F151)
+function rPcap(root) {
+  root.textContent = "";
+  const rows = V.pcap[LANG], u = (o) => "/api/report?" + q({token: TOKEN, kind: "pcap", ...o});
+  const cnt = s => rows.filter(x => x.state === s).length;
+  const k = (l, v, cls) => el("div", {class: "kpi " + (cls || "")}, el("div", {class: "v"}, v), el("div", {class: "l"}, l));
+  root.append(el("div", {class: "kpis"}, k(t("pc_list"), rows.length), k(t("pc_doip"), rows.filter(x => x.doip).length),
+    k(t("pc_yes"), cnt("yes"), "ok"), k(t("pc_warn"), cnt("warn"), cnt("warn") ? "nok" : ""), k(t("pc_no"), cnt("no"), cnt("no") ? "nok" : ""), k(t("pc_can"), cnt("na"))));
+  root.append(el("div", {class: "row", style: "margin-bottom:10px"},
+    el("button", {class: "pri", onclick: () => open(u({lang: LANG}), "_blank")}, t("pc_open")),
+    el("a", {href: u({lang: "en", download: 1})}, el("button", {}, "HTML EN")), el("a", {href: u({lang: "cn", download: 1})}, el("button", {}, "HTML CN")),
+    el("a", {href: u({lang: "en", format: "doc"})}, el("button", {}, "Word EN")), el("a", {href: u({lang: "cn", format: "doc"})}, el("button", {}, "Word CN"))));
+  const filt = el("select", {}, ...["all", "doip", "yes", "no", "na"].map(o => el("option", {value: o}, t("pc_f_" + o))));
+  const tb = el("table");
+  const draw = () => {
+    tb.textContent = "";
+    tb.append(el("tr", {}, ...["h_ecu", "pc_addr", "pc_path", "pc_in", "F121", "F151", "pc_rem"].map(h => el("th", {}, t(h)))));
+    const f = filt.value;
+    for (const x of rows.filter(x => f === "all" || (f === "doip" ? x.doip : x.state === f)))
+      tb.append(el("tr", {}, el("td", {}, x.ecu, x.model && x.model !== x.ecu ? el("div", {class: "hint"}, x.model) : null), el("td", {class: "mono"}, x.addr),
+        el("td", {}, x.path), el("td", {class: x.cls}, x.in),
+        el("td", {class: "mono"}, ...(x.f121.length ? x.f121.map(v => el("div", {}, v)) : ["–"])),
+        el("td", {class: "mono"}, ...(x.f151.length ? x.f151.map(v => el("div", {}, v)) : ["–"])), el("td", {class: "small"}, x.remark)));
+  };
+  filt.onchange = draw; draw();
+  root.append(el("div", {class: "card"}, el("div", {class: "row", style: "margin-bottom:8px"}, el("b", {}, t("pc_table")), filt), tb));
+  const unk = V.pcap.unknown || [];
+  const ut = el("div", {class: "card"}, el("h2", {}, `${t("pc_unk")} (${unk.length})`));
+  for (const x of unk) ut.append(el("div", {class: "mono small"}, `${hx(x.address, 4)}  ${x.requests} req  F121: ${((x.versions.F121 || {}).values || []).join(", ") || "–"}  F151: ${((x.versions.F151 || {}).values || []).join(", ") || "–"}`));
+  if (!unk.length) ut.append(el("div", {class: "hint"}, "–"));
+  root.append(ut);
+}
+
+// ---------------------------------------------------------------- timeline (SVG)
+const NS = "http://www.w3.org/2000/svg";
+function svg(tag, attrs, ...kids) { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs || {})) e.setAttribute(k, v); kids.forEach(k => e.append(k)); return e; }
+const tip = $("#tip");
+function hover(node, text) {
+  node.addEventListener("mousemove", ev => { tip.style.display = "block"; tip.textContent = text; tip.style.left = Math.min(ev.clientX + 14, innerWidth - 580) + "px"; tip.style.top = (ev.clientY + 14) + "px"; });
+  node.addEventListener("mouseleave", () => tip.style.display = "none");
+}
+const KIND_COLOR = {req: "#2f6fb5", pos: "#1a7f37", neg: "#c0392b", bad: "#c0392b", ok: "#1a7f37", tp: "#b8c2cf", vir: "#8a5a00", ann: "#b7791f", can: "#6b46c1"};
+function legend() {
+  const it = (c, k) => el("span", {}, el("i", {style: "background:" + c}), t(k));
+  return el("div", {class: "legend"}, it(KIND_COLOR.req, "lg_req"), it(KIND_COLOR.pos, "lg_pos"), it(KIND_COLOR.neg, "lg_neg"), it(KIND_COLOR.tp, "lg_tp"),
+    it(KIND_COLOR.vir, "lg_vir"), it(KIND_COLOR.can, "lg_can"), it("#e53935", "lg_console"));
+}
+function rTimeline(root) {
+  root.textContent = "";
+  root.append(el("div", {class: "hint", style: "margin-bottom:6px"}, t("tl_hint")), legend());
+  const T = V.timeline;
+  // overview: all log windows + console times
+  const times = [...T.logs.flatMap(l => [l.start, l.end]), ...T.console.map(c => c.t)].filter(Boolean).map(x => Date.parse(x));
+  if (times.length) {
+    const t0 = Math.min(...times) - 30e3, t1 = Math.max(...times) + 30e3, W = 1300, L = 230, H = 34 + T.logs.length * 24 + 34;
+    const X = v => L + (v - t0) / (t1 - t0) * (W - L - 20);
+    const s = svg("svg", {viewBox: `0 0 ${W} ${H}`, width: "100%"});
+    axis(s, t0, t1, X, H - 14, 26);
+    T.logs.forEach((l, i) => {
+      const y = 26 + i * 24;
+      s.append(svg("text", {x: 6, y: y + 14, "font-size": 12, fill: "#33475b"}, document.createTextNode(l.log)));
+      if (l.start && l.end) { const r = svg("rect", {x: X(Date.parse(l.start)), y: y + 2, width: Math.max(2, X(Date.parse(l.end)) - X(Date.parse(l.start))), height: 16, fill: "#c9d6e8", rx: 3}); hover(r, `${l.log}\n${hhmmss(l.start)} – ${hhmmss(l.end)}`); s.append(r); }
+    });
+    const yc = 26 + T.logs.length * 24;
+    s.append(svg("text", {x: 6, y: yc + 14, "font-size": 12, fill: "#e53935"}, document.createTextNode(t("tl_lane_console"))));
+    for (const c of T.console) {
+      if (!c.t) continue;
+      const x = X(Date.parse(c.t));
+      const m = svg("line", {x1: x, x2: x, y1: 22, y2: yc + 18, stroke: c.log ? "#e53935" : "#e53935", "stroke-width": 2, "stroke-dasharray": c.log ? "" : "4 3"});
+      const d = svg("circle", {cx: x, cy: yc + 10, r: 5, fill: c.log ? "#e53935" : "#fff", stroke: "#e53935", "stroke-width": 2});
+      const txt = `${c.ecu} – ${c.console_time}  (${c.image})\n` + (c.log ? `${c.log}  t = ${c.rel.toFixed(1)} s` : t("lg_out"));
+      hover(m, txt); hover(d, txt); s.append(m, d);
+    }
+    root.append(el("div", {class: "tl"}, el("h3", {}, t("tl_all")), s));
+  }
+  for (const l of T.logs) root.append(logTimeline(l, T.console.filter(c => c.log === l.log)));
+}
+function axis(s, t0, t1, X, y, top) {
+  const span = t1 - t0, steps = [1e3, 2e3, 5e3, 10e3, 15e3, 30e3, 60e3, 120e3, 300e3, 600e3, 900e3, 1800e3, 3600e3];
+  const step = steps.find(x => span / x <= 12) || 3600e3;
+  for (let v = Math.ceil(t0 / step) * step; v <= t1; v += step) {
+    const x = X(v);
+    s.append(svg("line", {x1: x, x2: x, y1: top, y2: y - 8, stroke: "#eef1f5"}));
+    const d = new Date(v), p2 = n => String(n).padStart(2, "0");  // log times are local wall-clock times
+    s.append(svg("text", {x, y, "font-size": 11, fill: "#6b7785", "text-anchor": "middle"}, document.createTextNode(`${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}`)));
+  }
+}
+function logTimeline(l, consoles) {
+  const lanes = [];
+  const add = n => { if (!lanes.includes(n)) lanes.push(n); };
+  add("DoIP discovery"); add("Routing activation");
+  l.events.forEach(e => add(e.lane));
+  if (consoles.length) lanes.unshift(t("tl_lane_console"));
+  const start = Date.parse(l.start), end = Date.parse(l.end);
+  const W = 1300, L = 230, top = 10, LH = 24, H = top + lanes.length * LH + 30;
+  const t0 = start - 2e3, t1 = end + 2e3, X = v => L + (v - t0) / (t1 - t0) * (W - L - 20);
+  const s = svg("svg", {viewBox: `0 0 ${W} ${H}`, width: "100%"});
+  s.append(svg("rect", {x: X(start), y: top - 4, width: Math.max(2, X(end) - X(start)), height: lanes.length * LH + 4, fill: "#f3f6fa"}));
+  axis(s, t0, t1, X, H - 8, top);
+  lanes.forEach((n, i) => {
+    const y = top + i * LH;
+    s.append(svg("line", {x1: L, x2: W - 20, y1: y + 10, y2: y + 10, stroke: "#e2e7ee"}));
+    const label = ({"DoIP discovery": t("lane_disc"), "Routing activation": t("lane_ra")})[n] || n;
+    s.append(svg("text", {x: 6, y: y + 14, "font-size": 12, fill: n === t("tl_lane_console") ? "#e53935" : "#33475b"}, document.createTextNode(label.length > 34 ? label.slice(0, 33) + "…" : label)));
+  });
+  for (const e of l.events) {
+    if (!e.t) continue;
+    const y = top + lanes.indexOf(e.lane) * LH, x = X(Date.parse(e.t));
+    const m = e.kind === "tp" ? svg("rect", {x: x - 1, y: y + 6, width: 2, height: 8, fill: KIND_COLOR.tp})
+      : svg("circle", {cx: x, cy: y + 10, r: e.kind === "can" ? 3 : 5, fill: KIND_COLOR[e.kind] || "#555"});
+    hover(m, `${hhmmss(e.t)}  (t = ${e.rel.toFixed(3)} s)\n${e.label}\n${e.detail || ""}`); s.append(m);
+  }
+  for (const c of consoles) {
+    const x = X(Date.parse(c.t));
+    const ln = svg("line", {x1: x, x2: x, y1: top - 4, y2: top + lanes.length * LH, stroke: "#e53935", "stroke-width": 2});
+    const near = c.near ? `\n±: ${c.near.eth_frames} Ethernet / ${c.near.can_frames} CAN frames` + (c.near.doip.length ? "\n" + c.near.doip.map(d => d[2]).join("\n") : "") : "";
+    hover(ln, `${c.ecu} – ${c.console_time} (${c.image})${near}`); s.append(ln);
+  }
+  return el("div", {class: "tl"}, el("h3", {}, `${l.log}   ${hhmmss(l.start)} – ${hhmmss(l.end)}   (${l.events.length})`), s);
+}
+
+// ---------------------------------------------------------------- ECU details
+function rEcu(root) {
+  root.textContent = "";
+  const list = el("div", {class: "ecu-list"});
+  for (const e of V.ecus) {
+    const ok = e.codes.includes("OK");
+    list.append(el("div", {class: e.ecu === CUR_ECU ? "on" : "", onclick: () => { CUR_ECU = e.ecu; renderAll(); }},
+      el("span", {}, e.ecu), el("span", {class: "chip " + (ok ? "ok" : "nok")}, ok ? "OK" : (e["row_" + LANG].causes.join(",") || "NOK"))));
+  }
+  const e = V.ecus.find(x => x.ecu === CUR_ECU) || V.ecus[0];
+  const panel = el("div", {});
+  if (e) {
+    const r = e["row_" + LANG];
+    const vers = Object.entries(e.versions || {}).map(([did, v]) => `${did}: ${(v.values || []).join(", ")}`).join("  |  ");
+    panel.append(el("div", {class: "card"}, el("h2", {}, `${e.ecu}  ·  ${e.access}`),
+      el("div", {}, el("b", {class: r.ok ? "ok" : "nok"}, r.result), "  ", el("span", {html: r.iface_html})),
+      el("div", {class: "small", style: "margin-top:6px"}, r.trace),
+      vers ? el("div", {class: "mono small ok", style: "margin-top:4px"}, vers) : null,
+      ...V.causes[LANG].filter(c => c.ecus.includes(e.ecu)).map(c => el("div", {class: "box"}, el("b", {}, `${c.r} – ${c.title}`), c.because, el("div", {}, "⇒ " + c.concl)))));
+    // CDD vs PDX
+    const cddIf = (e.cdd && e.cdd.interfaces || []).filter(i => i.supported);
+    const pdxPr = (e.pdx && e.pdx.protocols) || [];
+    const canC = cddIf.find(i => i.kind === "CAN" && i.obd), doC = cddIf.find(i => i.kind === "DoIP" && i.obd);
+    const canP = pdxPr.find(p => p.kind === "CAN" && p.name.endsWith("_D")), doP = pdxPr.find(p => p.kind === "DoIP" && !/_DOBT|_PTI/.test(p.name));
+    const rows = [["CAN interface", canC && canC.name, canP && canP.name, null], ["CAN baud", canC && canC.params.baud, canP && canP.params.baud, baud],
+      ["CAN request ID", canC && canC.params.req_id, canP && canP.params.req_id, hx], ["CAN response ID", canC && canC.params.resp_id, canP && canP.params.resp_id, hx],
+      ["CAN functional ID", canC && canC.params.func_id, canP && canP.params.func_id, hx],
+      ["CAN ext address", canC && canC.params.ext_addr, canP && canP.params.ext_addr, v => hx(v, 2)],
+      ["DoIP interface", doC && doC.name, doP && doP.name, null], ["DoIP logical address", doC && doC.params.doip_ecu, doP && doP.params.doip_ecu, v => hx(v, 4)],
+      ["DoIP gateway", doC && doC.params.doip_gw, doP && doP.params.doip_gw, v => hx(v, 4)], ["DoIP tester", doC && doC.params.doip_tester, doP && doP.params.doip_tester, v => hx(v, 4)]];
+    const tb = el("table", {class: "cmp"}, el("tr", {}, el("th", {}, t("e_param")), el("th", {}, "CDD " + (e.cdd ? `(${e.cdd.file}, dtdvers ${e.cdd.dtdvers})` : "–")),
+      el("th", {}, "PDX " + (e.pdx ? `(${e.pdx.file}, ODX ${e.pdx.odx_version})` : "–"))));
+    for (const [n, a, b, f] of rows) {
+      const fa = a == null ? "–" : f ? f(a) : a, fb = b == null ? "–" : f ? f(b) : b;
+      const diff = f !== null && a != null && b != null && a !== b;  // interface names differ by tool convention (CAN_D / UDS_CAN_D)
+      tb.append(el("tr", {}, el("td", {}, n), el("td", {class: diff ? "diff" : ""}, fa), el("td", {class: diff ? "diff" : ""}, fb)));
+    }
+    const card = el("div", {class: "card"}, el("h2", {}, t("e_iface")), tb);
+    if (e.conflicts.length) card.append(el("div", {class: "nok small", style: "margin-top:6px"}, t("conflict") + ": " + e.conflicts.map(c => `${c.interface}.${c.param} CDD ${c.cdd} / PDX ${c.pdx}`).join("; ")));
+    const srcs = Object.entries({...(e.can && e.can.sources || {}), ...Object.fromEntries(Object.entries(e.doip && e.doip.sources || {}).map(([k, v]) => ["doip." + k, v]))});
+    if (srcs.length) card.append(el("details", {class: "small", style: "margin-top:6px"}, el("summary", {}, "source keys"), ...srcs.map(([k, v]) => el("div", {class: "mono"}, `${k}: ${v}`))));
+    panel.append(card);
+    // transactions
+    const tx = el("div", {class: "card"}, el("h2", {}, t("e_tx")));
+    if (!e.transactions.length) tx.append(el("div", {class: "hint"}, t("e_noTx")));
+    else {
+      const tt = el("table", {}, el("tr", {}, ...["log", "via", "t", "request", "response", "result"].map(h => el("th", {}, h))));
+      for (const x of e.transactions) tt.append(el("tr", {}, el("td", {}, x.log), el("td", {}, x.via), el("td", {}, x.t_req.toFixed(3)),
+        el("td", {class: "mono"}, `${x.req}  (${x.req_desc})`), el("td", {class: "mono"}, x.resp ? `${x.resp.slice(0, 60)}${x.resp.length > 60 ? " …" : ""}  (${x.resp_desc})${x.ascii ? ' "' + x.ascii.slice(0, 30) + '"' : ""}` : "–"),
+        el("td", {class: x.result === "positive" ? "ok" : "nok"}, x.result + (x.pending ? ` (${x.pending}× 0x78)` : ""))));
+      tx.append(tt);
+    }
+    panel.append(tx);
+    // alignment
+    if (e.alignment.length) {
+      const at = el("table", {}, el("tr", {}, el("th", {}, "console"), el("th", {}, t("e_cov")), el("th", {}, t("e_near"))));
+      for (const a of e.alignment) {
+        const evs = a.log ? [...(a.near.doip || []), ...(a.near.can_diag || [])].sort((x, y) => x[1] - y[1]) : [];
+        const near = !a.log ? "–" : (a.near.eth_frames + a.near.can_frames === 0 ? t("e_nothing") : `${a.near.eth_frames} Ethernet / ${a.near.can_frames} CAN; ` + (evs.map(d => `${d[1].toFixed(3)} ${d[2]}`).join("; ") || "–"));
+        at.append(el("tr", {}, el("td", {}, `${a.console_time} (${a.image})`), el("td", {class: a.log ? "" : "nok"}, a.log ? `${a.log} (t = ${a.rel_ts.toFixed(1)} s)` : t("e_notcov")),
+          el("td", {class: a.log && a.near.eth_frames + a.near.can_frames === 0 ? "nok" : ""}, near)));
+      }
+      panel.append(el("div", {class: "card"}, el("h2", {}, t("e_align")), at));
+    }
+    const sh = V.screenshots.filter(s => s.ecu === e.ecu || (V.notes.screenshots[s.name] || {}).ecu === e.ecu);
+    if (sh.length) panel.append(el("div", {class: "card"}, el("h2", {}, t("e_shots")), el("div", {class: "shots"}, ...sh.map(s => el("img", {src: s.url, style: "width:100%;cursor:zoom-in", onclick: () => zoom(s.url)})))));
+    panel.append(el("div", {class: "hint"}, t("e_files") + ": " + e.files.join(", ")));
+  }
+  root.append(el("div", {class: "split"}, list, panel));
+}
+
+// ---------------------------------------------------------------- reference data
+function rRef(root) {
+  root.textContent = "";
+  const tb = el("table", {}, el("tr", {}, ...["ECU", "access", "OBD CAN", "CAN ID", "OBD DoIP", "DoIP", "files"].map(h => el("th", {}, h))));
+  for (const c of V.catalog) {
+    tb.append(el("tr", {class: "click", onclick: () => V.ecus.some(e => e.ecu === c.ecu) && gotoEcu(c.ecu)},
+      el("td", {}, c.ecu), el("td", {}, c.access),
+      el("td", {}, c.can ? `${c.can.interface}, ${baud(c.can.baud)}` : "–"), el("td", {class: "mono"}, c.can ? `${hx(c.can.req_id)} / ${hx(c.can.resp_id)}` : "–"),
+      el("td", {}, c.doip ? c.doip.interface : "–"), el("td", {class: "mono"}, c.doip ? `${hx(c.doip.doip_ecu, 4)}` + (c.doip.doip_gw && c.doip.doip_gw !== c.doip.doip_ecu ? ` ${t("via")} ${hx(c.doip.doip_gw, 4)}` : "") : "–"),
+      el("td", {class: "small"}, c.files.join(", "), c.conflicts.length ? el("div", {class: "nok"}, t("conflict")) : null)));
+  }
+  root.append(el("div", {class: "card"}, el("h2", {}, t("ref_table")), tb));
+  const cmp = el("div", {class: "card"}, el("h2", {}, t("ref_cmp")));
+  if (!V.comparison.length) cmp.append(el("div", {class: "hint"}, t("ref_nocmp")));
+  else {
+    const ct = el("table", {class: "cmp"}, el("tr", {}, el("th", {}, "ECU"), el("th", {}, t("e_param")), el("th", {}, t("h_ref_side")), el("th", {}, t("h_tester_side"))));
+    for (const r of V.comparison) ct.append(el("tr", {}, el("td", {}, r.ecu), el("td", {}, r.param), el("td", {class: r.equal ? "" : "diff"}, String(r.ref)), el("td", {class: r.equal ? "" : "diff"}, String(r.other))));
+    cmp.append(ct);
+  }
+  root.append(cmp);
+}
+
+// ---------------------------------------------------------------- logs
+function rLogs(root) {
+  root.textContent = "";
+  for (const l of V.logs) {
+    const c = el("div", {class: "card"}, el("h2", {}, `${l.name}   ${hhmmss(l.start)} – ${hhmmss(l.end)}`));
+    if (l.has_metadata) {
+      const lines = [`application   ${l.application || "–"}  ${l.application_variant || ""}`, `configuration ${l.configuration || "–"}`,
+        ...l.channels.map(ch => `channel ${ch.number}: type=${ch.type} network=${ch.network}\n      ` + ch.ports.join("\n      "))];
+      if (!l.can_channel_configured) lines.push("<-- no CAN channel");
+      if (!l.eth_channel_configured) lines.push("<-- no Ethernet channel");
+      c.append(el("div", {class: "small"}, t("lg_setup")), el("pre", {}, lines.join("\n")));
+    } else c.append(el("div", {class: "hint"}, t("lg_nometa")));
+    const max = Math.max(1, ...Object.values(l.bus_counts));
+    const bars = el("div", {});
+    for (const [k, v] of Object.entries(l.bus_counts)) {
+      let extra = "";
+      if (k === "CAN" && l.stats) extra = `  (Classic ${l.stats.can_classic_frames ?? v}, FD ${l.stats.can_fd_frames ?? 0})`;
+      if (k === "Ethernet" && l.doip_message_count) extra = `  (DoIP ${l.doip_message_count})`;
+      bars.append(el("div", {class: "row small", style: "margin:3px 0"},
+        el("span", {style: "width:90px"}, k), el("span", {style: `display:inline-block;height:12px;border-radius:3px;background:${v ? "#2f6fb5" : "#f0b7b0"};width:${Math.max(3, v / max * 400)}px`}), el("b", {class: v ? "" : "nok"}, v), el("span", {class: "hint"}, extra)));
+    }
+    c.append(el("div", {class: "small", style: "margin-top:6px"}, t("lg_bus")), bars);
+    if (l.eth_status.length) c.append(el("div", {class: "small" + (l.eth_link_down ? " nok" : ""), style: "margin-top:6px"}, t("lg_link") + ": " + l.eth_status.map(s => `hw ${s.hw_channel}: ${s.link}${s.bitrate_kbit ? " " + s.bitrate_kbit / 1000 + " Mbit/s" : ""}`).join(", ")));
+    if (l.announcements.length) c.append(el("div", {class: "small", style: "margin-top:6px"}, t("lg_ent") + ": " + l.announcements.map(a => `${hx(a.la, 4)} @ ${a.ip} ×${a.count}`).join(", ")));
+    if (l.tls.length) c.append(el("div", {class: "warn small"}, `TLS (port 3496): ${l.tls.length} frames`));
+    if (l.header_nacks && l.header_nacks.length) c.append(el("div", {class: "nok small"}, `DoIP Header NACK: ${l.header_nacks.map(h => h.code_text).join(", ")}`));
+    const badTcp = Object.values(l.tcp_by_ip || {}).filter(x => x.syn > 0 && (x.syn_ack === 0 || x.rst > 0));
+    if (badTcp.length) c.append(el("div", {class: "nok small"}, "TCP :13400 issues: " + badTcp.map(x => `${x.ip} (SYN=${x.syn}, SYN-ACK=${x.syn_ack}, RST=${x.rst})`).join(", ")));
+    root.append(c);
+  }
+}
+
+// ---------------------------------------------------------------- screenshots / notes editor
+function rShots(root) {
+  root.textContent = "";
+  const N = V.notes;
+  N.screenshots = N.screenshots || {}; N.results = N.results || {};
+  root.append(el("div", {class: "hint", style: "margin-bottom:8px"}, t("sh_hint")));
+  const form = el("div", {class: "card form"},
+    el("label", {class: "small"}, t("sh_tested")), el("input", {id: "n-tested", value: (N.tested_ecus || []).join(", ")}),
+    el("label", {class: "small"}, t("sh_titles")),
+    el("div", {class: "grid2"}, el("input", {id: "n-title-en", value: N.title_en || ""}), el("input", {id: "n-title-cn", value: N.title_cn || ""})));
+  root.append(form);
+  const grid = el("div", {class: "shots"});
+  const ecuOpts = ["", ...V.all_ecus];
+  for (const s of V.screenshots) {
+    const n = N.screenshots[s.name] = N.screenshots[s.name] || {ecu: s.ecu || "", console_times: [], caption_en: "", caption_cn: ""};
+    const sel = el("select", {"data-k": "ecu"}, ...ecuOpts.map(o => el("option", {value: o, selected: (n.ecu || "") === o ? "selected" : null}, o || "–")));
+    const res = el("select", {"data-k": "result"}, ...["", "OK", "NOK"].map(o => el("option", {value: o, selected: (N.results[n.ecu] || "") === o ? "selected" : null}, o || "–")));
+    grid.append(el("div", {class: "shot", "data-name": s.name},
+      el("div", {class: "row"}, el("b", {}, s.name), el("span", {class: "hint"}, s.label)),
+      el("img", {src: s.url, onclick: () => zoom(s.url)}),
+      el("div", {class: "grid2"}, el("div", {}, el("label", {}, t("sh_ecu")), sel), el("div", {}, el("label", {}, t("sh_result")), res)),
+      el("label", {}, t("sh_times")), el("input", {"data-k": "times", value: (n.console_times || []).join(", ")}),
+      el("label", {}, t("sh_cap_en")), el("textarea", {"data-k": "cap_en"}, n.caption_en || ""),
+      el("label", {}, t("sh_cap_cn")), el("textarea", {"data-k": "cap_cn"}, n.caption_cn || "")));
+  }
+  root.append(grid);
+  const adv = el("textarea", {id: "n-json", style: "height:220px", class: "mono"}, JSON.stringify(N, null, 2));
+  root.append(el("div", {class: "card form", style: "margin-top:14px"}, el("details", {}, el("summary", {}, t("sh_adv")), adv)));
+  const msg = el("span", {class: "ok"});
+  root.append(el("div", {class: "actions"}, el("button", {class: "pri", onclick: () => saveNotes(msg)}, t("sh_save")), msg));
+}
+async function saveNotes(msg) {
+  let N;
+  const advTxt = $("#n-json").value;
+  try { N = JSON.parse(advTxt); } catch (err) { msg.className = "nok"; msg.textContent = "JSON: " + err.message; return; }
+  if (advTxt === JSON.stringify(V.notes, null, 2)) {  // form fields win unless the JSON was edited
+    N = V.notes;
+    N.tested_ecus = $("#n-tested").value.split(/[,，;\s]+/).map(x => x.trim()).filter(Boolean);
+    N.title_en = $("#n-title-en").value; N.title_cn = $("#n-title-cn").value;
+    for (const card of $$(".shot[data-name]")) {
+      const n = N.screenshots[card.dataset.name], g = k => $(`[data-k=${k}]`, card).value;
+      n.ecu = g("ecu"); n.console_times = g("times").split(/[,，;\s]+/).map(x => x.trim()).filter(Boolean);
+      n.caption_en = g("cap_en"); n.caption_cn = g("cap_cn");
+      if (n.ecu && g("result")) N.results[n.ecu] = g("result");
+    }
+  }
+  try { V = await post("/api/notes?" + q({}), {notes: N}); msg.className = "ok"; msg.textContent = t("sh_saved") + " ✓"; renderAll(); }
+  catch (err) { msg.className = "nok"; msg.textContent = err.message; }
+}
+function zoom(url) { const m = $("#modal"); $("img", m).src = url; m.style.display = "flex"; }
+$("#modal").onclick = () => $("#modal").style.display = "none";
+
+// ---------------------------------------------------------------- report
+function rReport(root) {
+  root.textContent = "";
+  const u = (o) => "/api/report?" + q({token: TOKEN, ...o});
+  const dir = el("input", {type: "text", placeholder: t("rp_dir_ph")}), msg = el("span", {class: "small"});
+  root.append(el("div", {class: "card"}, el("div", {class: "hint", style: "margin-bottom:10px"}, t("rp_hint")),
+    el("div", {class: "row"},
+      el("button", {class: "pri", onclick: () => open(u({lang: "en"}), "_blank")}, t("rp_open_en")),
+      el("button", {class: "pri", onclick: () => open(u({lang: "cn"}), "_blank")}, t("rp_open_cn")),
+      el("a", {href: u({lang: "en", download: 1})}, el("button", {}, t("rp_dl_en"))),
+      el("a", {href: u({lang: "cn", download: 1})}, el("button", {}, t("rp_dl_cn"))),
+      el("a", {href: u({lang: "en", format: "doc"})}, el("button", {}, t("rp_doc_en"))),
+      el("a", {href: u({lang: "cn", format: "doc"})}, el("button", {}, t("rp_doc_cn"))),
+      el("a", {href: "/api/export?" + q({token: TOKEN, what: "analysis"})}, el("button", {}, t("rp_json"))),
+      el("a", {href: "/api/export?" + q({token: TOKEN, what: "notes"})}, el("button", {}, t("rp_notes")))),
+    el("div", {class: "row", style: "margin-top:10px"}, dir,
+      el("button", {onclick: async () => { try { const r = await post("/api/save?" + q({}), {dir: dir.value}); msg.className = "ok small"; msg.textContent = t("rp_saved") + r.dir; } catch (err) { msg.className = "nok small"; msg.textContent = err.message; } }}, t("rp_save")), msg)));
+  root.append(el("iframe", {src: u({lang: LANG}), style: "width:100%;height:900px;border:1px solid #d8dde6;border-radius:8px;background:#fff"}));
+}
+
+// ---------------------------------------------------------------- start
+(async () => {
+  const P = new URLSearchParams(location.search);
+  if (P.get("lang") in UI) LANG = P.get("lang");
+  applyLang();
+  if (P.get("sid")) {  // reopen an existing session of this program run
+    SID = P.get("sid");
+    if (TABS.includes(P.get("tab"))) CUR_TAB = P.get("tab");
+    if (P.get("ecu")) CUR_ECU = P.get("ecu");
+    await refreshFiles();
+    try { V = await api("/api/view?" + q({})); showResults(); } catch (err) { /* not analyzed yet */ }
+  } else {
+    SID = (await post("/api/session")).sid;
+    history.replaceState(null, "", "?sid=" + SID);
+    await refreshFiles();
+  }
+})().catch(err => setStatus(err.message, "nok"));
+</script>
+</body>
+</html>

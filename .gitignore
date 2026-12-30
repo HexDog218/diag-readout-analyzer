@@ -1,0 +1,15 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+diag_report*/
+*.blf
+*.pcap
+*.pcapng
+*.cap
+*.cdd
+*.pdx
+*.xlsx
+*.xlsm
+*.docx
+*.zip
