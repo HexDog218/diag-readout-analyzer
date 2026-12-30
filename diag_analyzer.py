@@ -85,8 +85,8 @@ def print_summary(res):
     print("\nResult per ECU:")
     for r in res["results"]:
         ver = []
-        for did in ("F121", "F151"):
-            vals = ((r.get("versions") or {}).get(did) or {}).get("values")
+        for did, info in sorted((r.get("versions") or {}).items()):
+            vals = info.get("values")
             if vals:
                 ver.append(f"{did}={','.join(vals)}")
         extra = f"  [{'; '.join(ver)}]" if ver else ""
@@ -228,9 +228,10 @@ def cmd_pcap(a):
         written += [p, w]
     (out / "analysis.json").write_text(json.dumps(jsonable({"version": __version__, "catalog": cat, "analysis": res}), indent=1,
                                                   ensure_ascii=False), encoding="utf-8")
-    print("\nECU                 address    in capture       F121 / F151")
+    print("\nECU                 address    in capture       Read DIDs (0x22)")
     for x in report_pcap.rows(res, cat, "en"):
-        print(f"  {x['ecu']:<18} {x['addr']:<10} {x['in']:<16} {', '.join(x['f121']) or '-'} / {', '.join(x['f151']) or '-'}")
+        dids_txt = "; ".join(f"{d['did']}={','.join(d['values'])}" for d in x["dids"] if d["values"]) or "-"
+        print(f"  {x['ecu']:<18} {x['addr']:<10} {x['in']:<16} {dids_txt}")
     for u in res["unknown_targets"]:
         print(f"  unknown address {hx(u['address'], 4)}: {u['requests']} request(s)")
     for p in written:
@@ -278,7 +279,7 @@ def main(argv=None):
         if name == "blf":
             p.add_argument("--dump", action="store_true", help="also show tester present and ACK messages")
         p.set_defaults(fn=fn)
-    p = sub.add_parser("pcap", help="ECU list (CDD/PDX/Excel) + Wireshark capture -> addresses and F121/F151 per ECU")
+    p = sub.add_parser("pcap", help="ECU list (CDD/PDX/Excel) + Wireshark capture -> addresses and read DIDs (0x22) per ECU")
     p.add_argument("captures", nargs="+", help=".pcap / .pcapng files or folders")
     p.add_argument("--reference", "--ref", dest="reference", nargs="+", required=True, help="ECU list: CDD / PDX files, folders or the Excel address list")
     p.add_argument("--out")

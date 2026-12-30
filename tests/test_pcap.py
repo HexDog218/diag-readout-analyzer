@@ -100,8 +100,15 @@ class PcapTest(unittest.TestCase):
 
 class VersionTest(unittest.TestCase):
     def test_decode(self):
+        # ISO 14229-1 standard DIDs + VIN masking
+        self.assertEqual(versions.decode(0xF187, b"PART-9001-A\x00"), ["PART-9001-A"])
+        self.assertEqual(versions.decode(0xF189, b"SW_02.04.01"), ["SW_02.04.01"])
+        self.assertEqual(versions.decode(0xF190, FAKE_VIN), ["<VIN masked>"])
+        # Multi-block 10-char alphanumeric & 3-byte YY/WW/PP binary compatibility
         self.assertEqual(versions.decode(0xF121, b"11111111112222222222"), ["1111111111", "2222222222"])
         self.assertEqual(versions.decode(0xF151, bytes.fromhex("193212160b1f")), ["25/50/18", "22/11/31"])
+        # Arbitrary non-date binary falls back to hex
+        self.assertEqual(versions.decode(0xF186, b"\x03"), ["03"])
 
 
 class ExcelPcapAnalysisTest(unittest.TestCase):
@@ -135,7 +142,7 @@ class ExcelPcapAnalysisTest(unittest.TestCase):
                 self.assertIn("0x7777", html)
                 self.assertIn("3333333333", html)
                 self.assertTrue(report_pcap.render_word(res, r["catalog"], lang).startswith(b"MIME-Version"))
-            self.assertIn("F121/F151 decoding assumes a particular format", report_pcap.render(res, r["catalog"], "en"))
+            self.assertIn("Read DIDs (0x22)", report_pcap.render(res, r["catalog"], "en"))
             rows = {x["ecu"]: x for x in report_pcap.rows(res, r["catalog"], "en")}
             self.assertEqual(rows["SND"]["path"], "DoIP via 0x115B")
             self.assertEqual(rows["HU"]["state"], "no")

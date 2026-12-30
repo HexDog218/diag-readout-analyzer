@@ -1,4 +1,4 @@
-"""PCAP readout report: which DoIP ECUs (direct or routed) appear in the capture, their address and F121 / F151.
+"""PCAP readout report: which DoIP ECUs (direct or routed) appear in the capture, their address and read DIDs (0x22).
 
 Structure: summary -> ECU table -> ECUs not in the capture -> unknown addresses -> evidence (capture, DoIP
 entities, response payloads, address sources). EN / CN, HTML (editable) and Word.
@@ -9,47 +9,47 @@ from .util import esc, hexbytes, hx
 
 T = {
     "en": {
-        "lang": "en", "title": "Diagnostic Readout from Ethernet Capture – ECU Addresses and Versions",
-        "sources": "Sources: capture file(s) {caps}; ECU list {files}. VINs in DoIP vehicle announcements are masked; review all other data before sharing. F121/F151 decoding assumes a particular format and must be checked against the applicable diagnostic specification.",
+        "lang": "en", "title": "Diagnostic Readout from Ethernet Capture – ECU Addresses and DIDs",
+        "sources": "Sources: capture file(s) {caps}; ECU list {files}. VINs in DoIP vehicle announcements and DID 0xF190 are masked; review all other data before sharing.",
         "k_list": "ECUs in the list", "k_doip": "DoIP ECUs (direct or routed)", "k_seen": "seen with positive response",
         "k_warn": "seen, no positive response", "k_miss": "DoIP ECUs not in the capture", "k_can": "CAN only (not capturable)",
-        "k_unk": "unknown addresses", "summary": "Summary", "table": "ECUs, addresses and versions",
-        "h_ecu": "ECU", "h_addr": "Diagnostic address", "h_path": "Path", "h_in": "In capture", "h_f121": "F121 SW part number",
-        "h_f151": "F151 SW version (YY/WW/PP)", "h_rem": "Remark",
+        "k_unk": "unknown addresses", "summary": "Summary", "table": "ECUs, addresses and read DIDs (0x22)",
+        "h_ecu": "ECU", "h_addr": "Diagnostic address", "h_path": "Path", "h_in": "In capture",
+        "h_dids": "Read DIDs (0x22)", "h_rem": "Remark",
         "p_direct": "DoIP direct", "p_via": "DoIP via {gw}", "p_doip": "DoIP", "p_can": "CAN only",
         "in_yes": "yes", "in_warn": "yes – no positive response", "in_no": "no", "in_na": "–",
         "rem_not_sent": "no diagnostic message to {la} in the capture",
-        "rem_can": "CAN only: cannot appear in an Ethernet capture", "rem_seen_no_did": "F121 / F151 not requested in the capture",
+        "rem_can": "CAN only: cannot appear in an Ethernet capture", "rem_seen_no_did": "no 0x22 ReadDataByIdentifier positive response in the capture",
         "missing": "ECUs that do not appear in the capture", "miss_doip": "DoIP ECUs (expected in an Ethernet capture)",
         "miss_can": "CAN-only ECUs (cannot appear in an Ethernet capture)", "none": "none",
         "unknown": "DoIP addresses in the capture that are not in the ECU list", "h_reqs": "Requests",
         "evidence": "Evidence", "e_cap": "Capture files", "h_file": "File", "h_fmt": "Format / tool", "h_ifs": "Interfaces",
         "h_time": "Time range", "h_pk": "Packets (Ethernet / CAN)", "h_trunc": "Truncated packets",
         "e_ent": "DoIP entities that answer the vehicle identification (VIN masked)", "e_ent_none": "No DoIP vehicle announcement in the capture.",
-        "e_pay": "Response payloads F121 / F151", "e_src": "Source of the diagnostic addresses",
+        "e_pay": "ReadDataByIdentifier (0x22) response payloads", "e_src": "Source of the diagnostic addresses",
         "tls": "TLS-encrypted DoIP traffic (port 3496) found in {f}: {n} packets – content not readable.",
         "trunc": "Some packets are truncated (capture snaplen) – long responses may be incomplete.",
         "conflict": "Excel / CDD-PDX mismatch",
     },
     "cn": {
-        "lang": "zh-CN", "title": "以太网抓包诊断读取结果 – ECU 地址与版本",
-        "sources": "数据来源：抓包文件 {caps}；ECU 清单 {files}。DoIP 车辆声明中的 VIN 已遮盖；分享前请审查其他数据。F121/F151 按特定格式解码，请与适用的诊断规范核对。",
+        "lang": "zh-CN", "title": "以太网抓包诊断读取结果 – ECU 地址与 DID 数据",
+        "sources": "数据来源：抓包文件 {caps}；ECU 清单 {files}。DoIP 车辆声明与 DID 0xF190 中的 VIN 已遮盖；分享前请审查其他数据。",
         "k_list": "清单中的 ECU", "k_doip": "DoIP ECU（直连或经网关）", "k_seen": "已出现且有正响应",
         "k_warn": "已出现但无正响应", "k_miss": "未出现的 DoIP ECU", "k_can": "仅 CAN（抓包中不可能出现）",
-        "k_unk": "未知地址", "summary": "总览", "table": "ECU、地址与版本",
-        "h_ecu": "ECU", "h_addr": "诊断地址", "h_path": "路径", "h_in": "抓包中出现", "h_f121": "F121 软件零件号",
-        "h_f151": "F151 软件版本（年/周/补丁）", "h_rem": "备注",
+        "k_unk": "未知地址", "summary": "总览", "table": "ECU、地址与读取到的 DID（0x22）",
+        "h_ecu": "ECU", "h_addr": "诊断地址", "h_path": "路径", "h_in": "抓包中出现",
+        "h_dids": "读取到的 DID（0x22）", "h_rem": "备注",
         "p_direct": "DoIP 直连", "p_via": "DoIP 经 {gw} 转发", "p_doip": "DoIP", "p_can": "仅 CAN",
         "in_yes": "是", "in_warn": "是 – 无正响应", "in_no": "否", "in_na": "–",
         "rem_not_sent": "抓包中没有发往 {la} 的诊断报文",
-        "rem_can": "仅 CAN：以太网抓包中不可能出现", "rem_seen_no_did": "抓包中没有读取 F121 / F151",
+        "rem_can": "仅 CAN：以太网抓包中不可能出现", "rem_seen_no_did": "抓包中没有 0x22 DID 正响应",
         "missing": "抓包中没有出现的 ECU", "miss_doip": "DoIP ECU（应能在以太网抓包中出现）",
         "miss_can": "仅 CAN 的 ECU（以太网抓包中不可能出现）", "none": "无",
         "unknown": "抓包中出现、但不在 ECU 清单中的 DoIP 地址", "h_reqs": "请求数",
         "evidence": "证据", "e_cap": "抓包文件", "h_file": "文件", "h_fmt": "格式 / 工具", "h_ifs": "网卡接口",
         "h_time": "时间范围", "h_pk": "报文数（以太网 / CAN）", "h_trunc": "被截断的报文",
         "e_ent": "回应车辆识别的 DoIP 设备（VIN 已遮盖）", "e_ent_none": "抓包中没有 DoIP 车辆声明。",
-        "e_pay": "F121 / F151 响应报文", "e_src": "诊断地址的来源",
+        "e_pay": "ReadDataByIdentifier（0x22）响应报文", "e_src": "诊断地址的来源",
         "tls": "{f} 中有 TLS 加密的 DoIP 报文（3496 端口）：{n} 个，内容无法读取。",
         "trunc": "部分报文被截断（抓包长度限制），长响应可能不完整。",
         "conflict": "Excel 与 CDD/PDX 不一致",
@@ -108,8 +108,9 @@ def rows(analysis: dict, catalog: dict, lang: str) -> list[dict]:
             rem = "; ".join(RT[lang]["ev_" + c].format(req="–", resp="–", nrc=_nrc(r), gw=hx(d.get("doip_gw") or d.get("doip_ecu"), 4),
                                                        la=hx(d.get("doip_ecu"), 4), nack="–") for c in r["codes"] if c != A.OK)
         out.append({"ecu": r["ecu"], "model": (e.get("excel") or {}).get("model", ""), "addr": addr, "src": src, "path": path,
-                    "state": state, "cls": cls, "in": L["in_" + state], "f121": (v.get("F121") or {}).get("values", []),
-                    "f151": (v.get("F151") or {}).get("values", []), "remark": rem, "doip": bool(d), "versions": v,
+                    "state": state, "cls": cls, "in": L["in_" + state],
+                    "dids": [{"did": did, "name": d.get("name", did), "values": d.get("values", [])} for did, d in sorted(v.items())],
+                    "remark": rem, "doip": bool(d), "versions": v,
                     "conflicts": e.get("conflicts", [])})
     return out
 
@@ -139,18 +140,24 @@ def render(analysis: dict, catalog: dict, lang: str, editable: bool = True) -> s
     if any((i.get("stats") or {}).get("truncated") for i in analysis["logs"]):
         o.append(f"<p class='nok'>{L['trunc']}</p>")
 
-    def lst(vals):
-        return "<ul>" + "".join(f"<li><code>{esc(v)}</code></li>" for v in vals) + "</ul>" if vals else "–"
+    def did_list(versions_dict):
+        if not versions_dict:
+            return "–"
+        items_html = []
+        for did, d in sorted(versions_dict.items()):
+            vals = ", ".join(d.get("values", [])) or "–"
+            items_html.append(f"<li><b>{esc(did)}</b>: <code>{esc(vals)}</code></li>")
+        return "<ul>" + "".join(items_html) + "</ul>"
 
     o.append(f"<h2>{L['table']}</h2><table><tr><th>{L['h_ecu']}</th><th>{L['h_addr']}</th><th>{L['h_path']}</th><th>{L['h_in']}</th>"
-             f"<th>{L['h_f121']}</th><th>{L['h_f151']}</th><th>{L['h_rem']}</th></tr>")
+             f"<th>{L['h_dids']}</th><th>{L['h_rem']}</th></tr>")
     for x in rs:
         name = esc(x["ecu"]) + (f"<br><span class='src'>{esc(x['model'])}</span>" if x["model"] and x["model"] != x["ecu"] else "")
         rem = esc(x["remark"]) + ("<br><span class='nok'>" + esc(L["conflict"]) + ": " + esc("; ".join(
             f"{c['param']} {c['cdd'] if not isinstance(c['cdd'], int) else hx(c['cdd'], 3)} / {hx(c['pdx'], 3) if isinstance(c['pdx'], int) else c['pdx']}"
             for c in x["conflicts"])) + "</span>" if x["conflicts"] else "")
         o.append(f"<tr><td>{name}</td><td>{esc(x['addr'])}</td><td>{esc(x['path'])}</td><td class='{x['cls']}'>{esc(x['in'])}</td>"
-                 f"<td>{lst(x['f121'])}</td><td>{lst(x['f151'])}</td><td>{rem}</td></tr>")
+                 f"<td>{did_list(x['versions'])}</td><td>{rem}</td></tr>")
     o.append("</table>")
 
     o.append(f"<h2>{L['missing']}</h2>")
@@ -163,13 +170,12 @@ def render(analysis: dict, catalog: dict, lang: str, editable: bool = True) -> s
     unk = analysis.get("unknown_targets", [])
     o.append(f"<h2>{L['unknown']} ({len(unk)})</h2>")
     if unk:
-        o.append(f"<table><tr><th>{L['h_addr']}</th><th>{L['h_path']}</th><th>{L['h_reqs']}</th><th>{L['h_f121']}</th><th>{L['h_f151']}</th></tr>")
+        o.append(f"<table><tr><th>{L['h_addr']}</th><th>{L['h_path']}</th><th>{L['h_reqs']}</th><th>{L['h_dids']}</th></tr>")
         for u in unk:
             rt = u["route"]
             path = L["p_via"].format(gw=hx(rt["entity"], 4)) if rt.get("routed") else L["p_direct"] if rt.get("entity") is not None else L["p_doip"]
-            v = u["versions"]
             o.append(f"<tr><td>{hx(u['address'], 4)}</td><td>{esc(path)}</td><td>{u['requests']}</td>"
-                     f"<td>{lst((v.get('F121') or {}).get('values', []))}</td><td>{lst((v.get('F151') or {}).get('values', []))}</td></tr>")
+                     f"<td>{did_list(u['versions'])}</td></tr>")
         o.append("</table>")
     else:
         o.append(f"<p>{L['none']}</p>")

@@ -210,7 +210,7 @@ const UI = {
     rp_save:"保存到文件夹", rp_dir_ph:"本机文件夹路径（留空 = 会话目录）", rp_saved:"已保存到：", rp_hint:"HTML 报告内嵌截图，打开后点右上角“编辑”可直接修改文字，再点“保存副本”另存。Word 版可在 Word 中编辑并另存为 .docx / PDF。仅 DoIP 车辆声明中的 VIN 自动遮盖；分享前请检查截图、其他报文和导出数据。",
     unknown:"未知", via:"经", none:"–", lane_disc:"DoIP 车辆识别 / 声明", lane_ra:"DoIP 路由激活",
     t_pcap:"PCAP 读取结果", pc_list:"清单中的 ECU", pc_doip:"DoIP ECU", pc_yes:"已出现且有正响应", pc_warn:"已出现无正响应", pc_no:"未出现的 DoIP ECU", pc_can:"仅 CAN（不可能出现）",
-    pc_open:"打开报告", pc_table:"ECU、地址与版本（F121/F151 格式需核对诊断规范）", pc_addr:"诊断地址", pc_path:"路径", pc_in:"抓包中出现", pc_rem:"备注", pc_unk:"不在清单中的 DoIP 地址",
+    pc_open:"打开报告", pc_table:"ECU、地址与读取到的 DID（0x22）", pc_addr:"诊断地址", pc_path:"路径", pc_in:"抓包中出现", pc_dids:"读取到的 DID（0x22）", pc_rem:"备注", pc_unk:"不在清单中的 DoIP 地址",
     pc_f_all:"全部", pc_f_doip:"只看 DoIP", pc_f_yes:"已出现", pc_f_no:"未出现的 DoIP", pc_f_na:"仅 CAN",
     g_about_t:"工具简介与使用说明",
     g_about_p:"本工具用于离线排查 ECU 诊断读取失败原因：自动比对 ECU 参考诊断定义（CDD / PDX / ECU 地址表）与测试设备实测抓包（CANoe BLF / Wireshark PCAP）及测试截图，以报文证据自动推导每个 ECU 的读取结果与根因，并一键生成可编辑的中英文 HTML / Word 证据报告。",
@@ -253,7 +253,7 @@ const UI = {
     rp_save:"Save to folder", rp_dir_ph:"Local folder path (empty = session folder)", rp_saved:"Saved to: ", rp_hint:"HTML reports embed screenshots; click \"Edit\" (top right) to modify text and \"Save copy\" to save. Word reports can be edited in Word and saved as .docx / PDF. Only VINs in DoIP vehicle announcements are automatically masked. Review screenshots, other messages and exports before sharing.",
     unknown:"unknown", via:"via", none:"–", lane_disc:"DoIP discovery", lane_ra:"Routing activation",
     t_pcap:"PCAP readout", pc_list:"ECUs in the list", pc_doip:"DoIP ECUs", pc_yes:"seen, positive response", pc_warn:"seen, no positive response", pc_no:"DoIP ECUs not seen", pc_can:"CAN only (not capturable)",
-    pc_open:"Open report", pc_table:"ECUs, addresses and versions (verify F121/F151 format against the diagnostic specification)", pc_addr:"Address", pc_path:"Path", pc_in:"In capture", pc_rem:"Remark", pc_unk:"DoIP addresses not in the list",
+    pc_open:"Open report", pc_table:"ECUs, addresses and read DIDs (0x22)", pc_addr:"Address", pc_path:"Path", pc_in:"In capture", pc_dids:"Read DIDs (0x22)", pc_rem:"Remark", pc_unk:"DoIP addresses not in the list",
     pc_f_all:"all", pc_f_doip:"DoIP only", pc_f_yes:"seen", pc_f_no:"DoIP not seen", pc_f_na:"CAN only",
     g_about_t:"About & Quick Start Guide",
     g_about_p:"Offline tool for investigating ECU diagnostic readout failures: correlates reference ECU definitions (CDD / PDX / ECU address Excel) with bus captures (CANoe BLF / Wireshark PCAP) and tester screenshots, derives evidence-backed root causes per ECU, and exports editable EN/CN HTML and Word reports.",
@@ -442,7 +442,7 @@ function rOverview(root) {
   }
 }
 
-// ---------------------------------------------------------------- PCAP readout (addresses + F121 / F151)
+// ---------------------------------------------------------------- PCAP readout (addresses + read DIDs)
 function rPcap(root) {
   root.textContent = "";
   const rows = V.pcap[LANG], u = (o) => "/api/report?" + q({token: TOKEN, kind: "pcap", ...o});
@@ -458,19 +458,24 @@ function rPcap(root) {
   const tb = el("table");
   const draw = () => {
     tb.textContent = "";
-    tb.append(el("tr", {}, ...["h_ecu", "pc_addr", "pc_path", "pc_in", "F121", "F151", "pc_rem"].map(h => el("th", {}, t(h)))));
+    tb.append(el("tr", {}, ...["h_ecu", "pc_addr", "pc_path", "pc_in", "pc_dids", "pc_rem"].map(h => el("th", {}, t(h)))));
     const f = filt.value;
-    for (const x of rows.filter(x => f === "all" || (f === "doip" ? x.doip : x.state === f)))
+    for (const x of rows.filter(x => f === "all" || (f === "doip" ? x.doip : x.state === f))) {
+      const dids = x.dids || [];
       tb.append(el("tr", {}, el("td", {}, x.ecu, x.model && x.model !== x.ecu ? el("div", {class: "hint"}, x.model) : null), el("td", {class: "mono"}, x.addr),
         el("td", {}, x.path), el("td", {class: x.cls}, x.in),
-        el("td", {class: "mono"}, ...(x.f121.length ? x.f121.map(v => el("div", {}, v)) : ["–"])),
-        el("td", {class: "mono"}, ...(x.f151.length ? x.f151.map(v => el("div", {}, v)) : ["–"])), el("td", {class: "small"}, x.remark)));
+        el("td", {class: "mono"}, ...(dids.length ? dids.map(d => el("div", {}, `${d.did}: ${(d.values || []).join(", ") || "–"}`)) : ["–"])),
+        el("td", {class: "small"}, x.remark)));
+    }
   };
   filt.onchange = draw; draw();
   root.append(el("div", {class: "card"}, el("div", {class: "row", style: "margin-bottom:8px"}, el("b", {}, t("pc_table")), filt), tb));
   const unk = V.pcap.unknown || [];
   const ut = el("div", {class: "card"}, el("h2", {}, `${t("pc_unk")} (${unk.length})`));
-  for (const x of unk) ut.append(el("div", {class: "mono small"}, `${hx(x.address, 4)}  ${x.requests} req  F121: ${((x.versions.F121 || {}).values || []).join(", ") || "–"}  F151: ${((x.versions.F151 || {}).values || []).join(", ") || "–"}`));
+  for (const x of unk) {
+    const vtxt = Object.entries(x.versions || {}).sort().map(([did, d]) => `${did}: ${(d.values || []).join(", ") || "–"}`).join("  |  ") || "–";
+    ut.append(el("div", {class: "mono small"}, `${hx(x.address, 4)}  ${x.requests} req  ${vtxt}`));
+  }
   if (!unk.length) ut.append(el("div", {class: "hint"}, "–"));
   root.append(ut);
 }
